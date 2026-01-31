@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Live Streaming</title>
+
+<style>
+body {
+    background: #0f0f0f;
+    color: white;
+    text-align: center;
+    font-family: Arial;
+}
+
+#player-container {
+    position: relative;
+    display: inline-block;
+    width: 90%;
+    max-width: 900px;
+}
+
+video {
+    width: 100%;
+}
+
+#spinner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: none;
+}
+
+.loader {
+    border: 8px solid #333;
+    border-top: 8px solid #fff;
+    border-radius: 50%;
+    width: 60px;
+    height: 60px;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+#quality {
+    margin-top: 10px;
+    padding: 5px;
+    background: #222;
+    color: white;
+    border: 1px solid #555;
+}
+</style>
+
+</head>
+
+<body>
+
+<h2>LIVE STREAMING</h2>
+
+<div id="player-container">
+    <video id="video" controls></video>
+
+    <div id="spinner">
+        <div class="loader"></div>
+    </div>
+</div>
+
+<br>
+
+<select id="quality"></select>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+<script>
+
+const video = document.getElementById('video');
+const spinner = document.getElementById('spinner');
+const qualitySelect = document.getElementById('quality');
+
+function showSpinner() {
+    spinner.style.display = "block";
+}
+
+function hideSpinner() {
+    spinner.style.display = "none";
+}
+
+video.addEventListener("waiting", showSpinner);
+video.addEventListener("playing", hideSpinner);
+
+fetch("stream.txt")
+.then(response => response.text())
+.then(videoSrc => {
+
+    videoSrc = videoSrc.trim();
+
+    if(videoSrc == "" || videoSrc == "belum live"){
+        document.body.innerHTML += "<p>Belum ada live saat ini</p>";
+        return;
+    }
+
+    if (Hls.isSupported()) {
+
+        const hls = new Hls();
+
+        hls.loadSource(videoSrc);
+        hls.attachMedia(video);
+
+        hls.on(Hls.Events.MANIFEST_PARSED, function (event, data) {
+
+            qualitySelect.innerHTML = "";
+
+            let levels = data.levels;
+
+            qualitySelect.innerHTML += <option value="-1">Auto</option>;
+
+            levels.forEach((level, index) => {
+                let height = level.height;
+                qualitySelect.innerHTML += 
+                <option value="${index}">${height}p</option>;
+            });
+
+            qualitySelect.addEventListener("change", function () {
+                let quality = qualitySelect.value;
+                hls.currentLevel = parseInt(quality);
+            });
+
+        });
+
+    } 
+    else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = videoSrc;
+    }
+
+})
+.catch(err => {
+    document.body.innerHTML += "<p>Error memuat stream</p>";
+});
+
+</script>
+
+</body>
+</html>
